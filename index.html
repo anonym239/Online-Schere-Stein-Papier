@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Battle Arena</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --neon-blue: #00f3ff; 
+            --neon-pink: #ff00ff; 
+            --neon-green: #00ff9d;
+            --glass: rgba(255, 255, 255, 0.05); 
+            --bg-dark: #050505;
+        }
+        body { 
+            background: var(--bg-dark); 
+            color: white; 
+            font-family: 'Orbitron', sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            height: 100vh; 
+            margin: 0; 
+            overflow: hidden; 
+        }
+        /* Cyberpunk Grid Background */
+        .bg-grid {
+            position: fixed; top: 0; left: 0; width: 200vw; height: 200vh;
+            background-image: 
+                linear-gradient(rgba(0, 243, 255, 0.1) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.1) 1px, transparent 1px);
+            background-size: 40px 40px;
+            transform: perspective(500px) rotateX(60deg) translateY(-100px) translateZ(-200px);
+            animation: gridMove 10s linear infinite;
+            z-index: -2;
+            pointer-events: none;
+        }
+        @keyframes gridMove { 
+            0% { transform: perspective(500px) rotateX(60deg) translateY(0) translateZ(-200px); } 
+            100% { transform: perspective(500px) rotateX(60deg) translateY(40px) translateZ(-200px); } 
+        }
+        body::before { 
+            content: ""; position: absolute; inset: 0; 
+            background: radial-gradient(circle at center, rgba(26, 26, 46, 0.8) 0%, #050505 100%); 
+            z-index: -1; 
+        }
+
+        .container { text-align: center; width: 90%; max-width: 450px; position: relative; z-index: 1; }
+        
+        .score-board { display: flex; justify-content: space-between; margin-bottom: 30px; gap: 20px; }
+        .score-box { 
+            background: var(--glass); 
+            padding: 15px; 
+            border-radius: 8px; 
+            border: 1px solid var(--neon-blue); 
+            flex: 1;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2); 
+            backdrop-filter: blur(5px);
+            transition: transform 0.3s;
+        }
+        .score-box h3 { margin: 0 0 5px 0; font-size: 12px; color: #aaa; letter-spacing: 2px; }
+        .score-box span { font-size: 24px; font-weight: bold; text-shadow: 0 0 10px var(--neon-blue); }
+
+        .arena { 
+            font-size: 60px; 
+            margin: 20px 0; 
+            height: 120px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 20px;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5); 
+            position: relative;
+        }
+        
+        .btn-group { display: flex; gap: 10px; }
+        .btn { 
+            font-size: 40px; 
+            padding: 20px; 
+            cursor: pointer; 
+            border: 1px solid var(--neon-blue); 
+            background: rgba(0, 0, 0, 0.6); 
+            border-radius: 12px; 
+            flex: 1; 
+            transition: all 0.2s; 
+            color: white; 
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.1);
+        }
+        .btn:hover { background: rgba(0, 243, 255, 0.2); transform: translateY(-3px); box-shadow: 0 0 20px var(--neon-blue); }
+        .btn:active { transform: scale(0.95); }
+        
+        .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); backdrop-filter: blur(8px); flex-direction: column; align-items: center; justify-content: center; z-index: 100; opacity: 0; transition: 0.5s; }
+        .overlay.show { display: flex; opacity: 1; }
+        .result-card { background: rgba(10,10,10,0.95); padding: 30px; border-radius: 12px; border: 1px solid var(--neon-blue); text-align: center; width: 90%; max-width: 380px; box-shadow: 0 0 30px rgba(0, 243, 255, 0.1); position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+        .result-card.wide { max-width: 600px; }
+        .result-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: var(--neon-blue); box-shadow: 0 0 10px var(--neon-blue); }
+        
+        input { width: 100%; padding: 15px; box-sizing: border-box; border-radius: 8px; border: 1px solid #333; background: rgba(0,0,0,0.5); color: var(--neon-blue); margin-bottom: 10px; text-align: center; font-size: 18px; font-family: 'Orbitron'; outline: none; transition: 0.3s; }
+        input:focus { border-color: var(--neon-blue); box-shadow: 0 0 15px rgba(0, 243, 255, 0.3); }
+        
+        .lobby-btn { background: rgba(0, 243, 255, 0.05); color: var(--neon-blue); padding: 16px; width: 100%; border-radius: 8px; font-weight: bold; border: 1px solid var(--neon-blue); margin-bottom: 8px; cursor: pointer; font-family: 'Orbitron'; letter-spacing: 1px; transition: 0.2s; text-transform: uppercase; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .lobby-btn:hover { background: var(--neon-blue); color: black; box-shadow: 0 0 20px var(--neon-blue); transform: translateY(-2px); }
+        .lobby-btn:active { transform: scale(0.98); }
+        
+        .menu-separator { height: 1px; background: rgba(255,255,255,0.1); margin: 10px 0; width: 100%; }
+        .settings-label { font-size: 11px; color: #888; text-align: left; margin-bottom: 4px; margin-left: 4px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        /* Spectator Count Top Left */
+        #spectatorCountDisplay { position: absolute; top: 70px; left: 20px; font-size: 14px; color: rgba(255,255,255,0.6); font-weight: bold; z-index: 10; display: none; }
+
+        .win-glow { border-color: var(--neon-blue); box-shadow: 0 0 20px var(--neon-blue); }
+        .win-glow::before { background: var(--neon-green); box-shadow: 0 0 10px var(--neon-green); }
+        .lose-glow { border-color: var(--neon-pink); box-shadow: 0 0 20px var(--neon-pink); }
+        .lose-glow::before { background: var(--neon-pink); box-shadow: 0 0 10px var(--neon-pink); }
+        
+        .shake { animation: shakeAnim 0.4s; }
+        @keyframes shakeAnim { 0%,100% {transform:translateX(0)} 25% {transform:translateX(-8px)} 75% {transform:translateX(8px)} }
+        
+        /* Animations */
+        .pop-in { animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popIn { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .clash-left { animation: clashLeft 0.5s forwards; }
+        .clash-right { animation: clashRight 0.5s forwards; }
+        @keyframes clashLeft { 0% { transform: translateX(-50px) rotate(-20deg); opacity: 0; } 100% { transform: translateX(0) rotate(0); opacity: 1; } }
+        @keyframes clashRight { 0% { transform: translateX(50px) rotate(20deg); opacity: 0; } 100% { transform: translateX(0) rotate(0); opacity: 1; } }
+        
+        /* Dezentere Winner Animation (kein Riesen-Effekt mehr) */
+        .winner-anim { text-shadow: 0 0 30px currentColor; filter: brightness(1.3); transform: scale(1.1); transition: 0.3s; }
+        .loser-anim { animation: loseGone 0.8s forwards; opacity: 0.5; }
+        @keyframes loseGone {
+            to { transform: scale(0) rotate(180deg); opacity: 0; }
+        }
+        
+        /* EMOJI REACTIONS */
+        .emoji-bar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; background: rgba(0,0,0,0.8); padding: 10px 20px; border-radius: 30px; border: 1px solid var(--neon-blue); z-index: 200; opacity: 0; pointer-events: none; transition: 0.3s; }
+        .emoji-bar.show { opacity: 1; pointer-events: all; }
+        .emoji-btn { background: none; border: none; font-size: 24px; cursor: pointer; transition: 0.2s; }
+        .emoji-btn:hover { transform: scale(1.5); }
+        
+        .floating-emoji { 
+            position: absolute; 
+            font-size: 40px; 
+            pointer-events: none; 
+            animation: floatUp 2s forwards; 
+            z-index: 1000;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            10% { opacity: 1; transform: translateY(20px) scale(1.2); } /* Float down slightly first */
+            100% { transform: translateY(150px) scale(0.8); opacity: 0; } /* Float down */
+        }
+
+        /* Leaderboard Table */
+        .leaderboard-container {
+            width: 100%;
+            max-height: 50vh; /* Limit height on mobile */
+            overflow-y: auto;
+            margin-top: 15px;
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            border-radius: 8px;
+            background: rgba(0,0,0,0.3);
+        }
+        .leaderboard-container table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            color: #ccc; 
+        }
+        .leaderboard-container th { 
+            position: sticky; /* Keep header visible on scroll */
+            top: 0;
+            background: rgba(10,10,10,0.95);
+            text-align: left; 
+            color: var(--neon-blue); 
+            padding: 12px 15px; 
+            border-bottom: 2px solid var(--neon-blue);
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+        .leaderboard-container tr:hover td {
+            background: rgba(0, 243, 255, 0.1);
+        }
+        .leaderboard-container td { 
+            padding: 12px 15px; 
+            border-bottom: 1px solid #222;
+            vertical-align: middle;
+            transition: background 0.2s;
+        }
+        .leaderboard-container tr:last-child td { border-bottom: none; }
+        .leaderboard-container td:first-child { font-weight: bold; font-size: 16px; width: 40px; text-align: center; }
+        .rank-1 { color: #ffd700; text-shadow: 0 0 10px #ffd700; } /* Gold */
+        .rank-2 { color: #e0e0e0; text-shadow: 0 0 8px #c0c0c0; } /* Silver */
+        .rank-3 { color: #cd7f32; text-shadow: 0 0 5px #cd7f32; } /* Bronze */
+        .leaderboard-empty { padding: 40px; color: #666; text-align: center; font-size: 14px; }
+        .auth-form { display: flex; flex-direction: column; gap: 10px; }
+        
+
+        .history-log { margin-top: 20px; font-size: 12px; color: #666; max-height: 100px; overflow-y: auto; width: 100%; text-align: left; padding: 10px; background: rgba(0,0,0,0.5); border-radius: 8px; }
+        .history-item { border-bottom: 1px solid #222; padding: 5px 0; display: flex; justify-content: space-between; }
+        .history-win { color: var(--neon-green); }
+        .history-lose { color: var(--neon-pink); }
+        
+        .settings-btn { position: absolute; top: 20px; right: 20px; background: none; border: none; color: white; font-size: 24px; cursor: pointer; opacity: 0.5; transition: 0.3s; }
+        .settings-btn:hover { opacity: 1; text-shadow: 0 0 10px white; }
+
+        /* Password Toggle & Settings */
+        .password-wrapper { position: relative; width: 100%; margin-bottom: 10px; }
+        .password-wrapper input { margin-bottom: 0; }
+        .password-toggle { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.7; font-size: 20px; padding: 5px; }
+        .password-toggle:hover { opacity: 1; color: var(--neon-blue); }
+
+        /* Mobile Optimierung */
+        @media (max-width: 600px) {
+            .arena { font-size: 40px; height: 90px; gap: 10px; }
+            .btn { font-size: 32px; padding: 15px; }
+            h1 { font-size: 22px !important; margin-bottom: 15px !important; }
+            .score-box span { font-size: 18px; }
+            .score-box { padding: 10px; }
+            .container { width: 95%; }
+            .result-card { padding: 20px; width: 95%; max-height: 90vh; overflow-y: auto; }
+            .lobby-btn { padding: 14px; font-size: 13px; }
+            input { padding: 12px; font-size: 16px; }
+        }
+        
+        /* Titel Animation */
+        .title-pulse { animation: titlePulse 2s infinite alternate; }
+        @keyframes titlePulse { from { text-shadow: 0 0 10px var(--neon-blue); } to { text-shadow: 0 0 30px var(--neon-blue), 0 0 10px white; } }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div id="spectatorCountDisplay">👁️ 0</div>
+    <button class="settings-btn" id="exitBtn" style="right: auto; left: 20px; display: none;" onclick="backToLobby()">🔙</button>
+    <button class="settings-btn" onclick="toggleSound()" id="soundBtn">🔊</button>
+
+    <!-- LOGIN SCREEN -->
+    <div id="authScreen" class="overlay show">
+        <div class="result-card">
+            <h1 class="title-pulse" style="color: var(--neon-blue); margin: 0 0 20px 0; font-size: 32px;">NEON ARENA</h1>
+            <div class="auth-form">
+                <input type="text" id="username" placeholder="BENUTZERNAME">
+                <input type="password" id="password" placeholder="PASSWORT">
+                <button class="lobby-btn" onclick="auth('login')">ANMELDEN</button>
+                <button class="lobby-btn" style="border-color: var(--neon-pink); color: var(--neon-pink);" onclick="auth('register')">REGISTRIEREN</button>
+            </div>
+            <p id="authMsg" style="color: var(--neon-pink); min-height: 20px;"></p>
+        </div>
+    </div>
+
+    <!-- LOBBY SCREEN -->
+    <div id="lobbyScreen" class="overlay">
+        <div class="result-card">
+            <h1 style="color: var(--neon-blue); margin: 0;">WILLKOMMEN</h1>
+            <p id="currentUser" style="color: #888; margin-bottom: 15px; font-size: 14px;">Gast</p>
+            
+            <input type="number" id="roomCode" placeholder="CODE">
+            <button class="lobby-btn" onclick="joinRoom('private')">🚪 RAUM BETRETEN</button>
+            <button class="lobby-btn" style="border-color: var(--neon-pink); color: var(--neon-pink);" onmouseover="this.style.background='var(--neon-pink)'; this.style.color='black'" onmouseout="this.style.background='transparent'; this.style.color='var(--neon-pink)'" onclick="joinRoom('random')">🎲 ZUFALLSGEGNER</button>
+            <button class="lobby-btn" style="border-color: white; color: white;" onmouseover="this.style.background='white'; this.style.color='black'" onmouseout="this.style.background='transparent'; this.style.color='white'" onclick="startKI()">🤖 TRAINING (KI)</button>
+            <button class="lobby-btn" style="border-color: #ff3333; color: #ff3333;" onmouseover="this.style.background='#ff3333'; this.style.color='black'" onmouseout="this.style.background='transparent'; this.style.color='#ff3333'" onclick="startHardKI()">💀 HARD MODE</button>
+            
+            <div class="menu-separator"></div>
+            
+            <button class="lobby-btn" style="border-color: #aa00ff; color: #aa00ff;" onclick="openSpectatorList()">👀 ZUSCHAUEN</button>
+            <button class="lobby-btn" style="border-color: var(--neon-green); color: var(--neon-green);" onclick="showLeaderboard()">🏆 RANGLISTE</button>
+            <button class="lobby-btn" style="border-color: #aaa; color: #aaa;" onclick="openSettings()">⚙️ EINSTELLUNGEN</button>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD SCREEN -->
+    <div id="leaderboardScreen" class="overlay">
+        <div class="result-card wide">
+            <h2 style="color: var(--neon-green);">TOP SPIELER</h2>
+            <div id="leaderboardContent">Lade...</div>
+            <button class="lobby-btn" style="margin-top: 20px;" onclick="closeLeaderboard()">ZURÜCK</button>
+        </div>
+    </div>
+
+    <!-- SPECTATOR LIST SCREEN -->
+    <div id="spectatorScreen" class="overlay">
+        <div class="result-card wide">
+            <h2 style="color: #aa00ff;">LAUFENDE SPIELE</h2>
+            <div id="spectatorContent">Lade...</div>
+            <button class="lobby-btn" style="margin-top: 20px;" onclick="closeSpectatorList()">ZURÜCK</button>
+        </div>
+    </div>
+
+    <!-- SETTINGS SCREEN -->
+    <div id="settingsScreen" class="overlay">
+        <div class="result-card">
+            <h2 style="color: var(--neon-blue); margin-bottom: 10px;">PROFIL</h2>
+            <p style="color: #888; margin-bottom: 20px; font-size: 14px;">User: <span id="settingsUsername" style="color: white; font-weight: bold;"></span></p>
+            
+            <div class="settings-label">BENUTZERNAME ÄNDERN</div>
+            <div class="password-wrapper">
+                <input type="text" id="newUsernameInput" placeholder="NEUER NAME">
+            </div>
+            <button class="lobby-btn" onclick="changeUsername()">💾 NAME SPEICHERN</button>
+            <div class="menu-separator"></div>
+
+            <div class="settings-label">PASSWORT ÄNDERN</div>
+            <div class="password-wrapper">
+                <input type="password" id="oldPass" placeholder="ALTES PASSWORT">
+                <span class="password-toggle" onclick="togglePass('oldPass')">👁️</span>
+            </div>
+            <div class="password-wrapper">
+                <input type="password" id="newPass" placeholder="NEUES PASSWORT">
+                <span class="password-toggle" onclick="togglePass('newPass')">👁️</span>
+            </div>
+            <button class="lobby-btn" onclick="changePassword()">💾 SPEICHERN</button>
+            <div class="menu-separator"></div>
+            <button class="lobby-btn" style="border-color: #aaa; color: #aaa;" onclick="closeSettings()">🔙 ZURÜCK</button>
+            <p id="settingsMsg" style="min-height: 20px; font-size: 12px;"></p>
+        </div>
+    </div>
+
+    <div id="errorOverlay" class="overlay" onclick="closeError()">
+        <div class="result-card lose-glow shake">
+            <h2 style="color: var(--neon-pink); margin: 0; text-shadow: 0 0 10px var(--neon-pink);">FEHLER</h2>
+            <p id="errorMsg" style="margin: 20px 0; font-size: 18px;">KEIN CODE!</p>
+            <button class="lobby-btn" style="border-color: var(--neon-pink); color: var(--neon-pink);" onclick="closeError()">OK</button>
+        </div>
+    </div>
+
+    <div id="endScreen" class="overlay">
+        <div id="card" class="result-card">
+            <h1 id="resultText" style="font-size: 40px; margin: 0 0 20px 0;">SIEG!</h1>
+            <button class="lobby-btn" onclick="backToLobby()">HAUPTMENÜ</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="score-board">
+            <div class="score-box">
+                <h3 id="p1Label">SPIELER</h3>
+                <span id="myScore" style="color: var(--neon-blue)">0</span>
+            </div>
+            <div class="score-box" style="border-color: var(--neon-pink); box-shadow: 0 0 15px rgba(255, 0, 85, 0.2);">
+                <h3 id="p2Label">GEGNER</h3>
+                <span id="oppScore" style="color: var(--neon-pink)">0</span>
+            </div>
+        </div>
+        
+        <div id="arena" class="arena">
+            <div id="myHand">🤜</div>
+            <div style="font-size: 30px; opacity: 0.5;">VS</div>
+            <div id="oppHand">🤛</div>
+        </div>
+        
+        <div class="btn-group" id="buttons" style="pointer-events: none; opacity: 0.3;">
+            <button class="btn" onclick="senden('🪨')">🪨</button>
+            <button class="btn" onclick="senden('📜')">📜</button>
+            <button class="btn" onclick="senden('✂️')">✂️</button>
+        </div>
+        <div id="status" style="margin-top: 30px; color: #888; font-size: 14px; letter-spacing: 1px; text-transform: uppercase;">Lobby wählen...</div>
+        
+        <div id="history" class="history-log"></div>
+    </div>
+
+    <!-- SPECTATOR EMOJI BAR -->
+    <div id="emojiBar" class="emoji-bar">
+        <button class="emoji-btn" onclick="sendReaction('👏')">👏</button>
+        <button class="emoji-btn" onclick="sendReaction('🔥')">🔥</button>
+        <button class="emoji-btn" onclick="sendReaction('😂')">😂</button>
+        <button class="emoji-btn" onclick="sendReaction('😮')">😮</button>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let currentRoom = null;
+        let currentUser = null;
+        let isKI = false;
+        let isSpectator = false;
+        let isHardMode = false;
+        let kiScores = { me: 0, bot: 0 };
+        let soundEnabled = true;
+        let playerHistory = []; // Gedächtnis für die KI
+        
+        const arena = document.getElementById('arena');
+        const myHand = document.getElementById('myHand');
+        const oppHand = document.getElementById('oppHand');
+        const status = document.getElementById('status');
+        const myScoreSpan = document.getElementById('myScore');
+        const oppScoreSpan = document.getElementById('oppScore');
+        const historyDiv = document.getElementById('history');
+
+        // AUDIO ENGINE
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if(!soundEnabled) return;
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'win') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.linearRampToValueAtTime(800, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } else if (type === 'lose') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundBtn').innerText = soundEnabled ? "🔊" : "🔇";
+        }
+
+        // AUTHENTICATION
+        function auth(type) {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            if(!user || !pass) return document.getElementById('authMsg').innerText = "Alles ausfüllen!";
+            socket.emit(type, { user, pass });
+        }
+
+        socket.on('authSuccess', (data) => {
+            document.getElementById('authScreen').classList.remove('show');
+            document.getElementById('lobbyScreen').classList.add('show');
+            currentUser = data.user;
+            document.getElementById('currentUser').innerText = "Spieler: " + data.user;
+            playSound('win');
+        });
+
+        socket.on('authFail', (msg) => {
+            document.getElementById('authMsg').innerText = msg;
+            playSound('lose');
+            document.body.classList.add('shake');
+            setTimeout(() => document.body.classList.remove('shake'), 400);
+        });
+
+        // LEADERBOARD
+        function showLeaderboard() {
+            socket.emit('getLeaderboard');
+            document.getElementById('leaderboardScreen').classList.add('show');
+        }
+
+        function closeLeaderboard() {
+            document.getElementById('leaderboardScreen').classList.remove('show');
+        }
+
+        socket.on('leaderboardData', (list) => {
+            const contentDiv = document.getElementById('leaderboardContent');
+            if (!list || list.length === 0) {
+                contentDiv.innerHTML = `<div class="leaderboard-empty">Noch keine Daten vorhanden.<br>Spiele eine Runde, um in die Rangliste zu kommen!</div>`;
+                return;
+            }
+
+            let tableHtml = '<table><tr><th>#</th><th>Name</th><th>Sieg/Niederlage</th><th>Spielzeit</th></tr>';
+            list.forEach((p, i) => {
+                const time = Math.floor(p.playTime / 60) + " min";
+                tableHtml += `<tr><td class="rank-${i+1}">${i+1}</td><td>${p.username}</td><td>${p.wins}/${p.losses}</td><td>${time}</td></tr>`;
+            });
+            tableHtml += '</table>';
+            
+            contentDiv.innerHTML = `<div class="leaderboard-container">${tableHtml}</div>`;
+        });
+
+        // SPECTATOR MODE
+        function openSpectatorList() {
+            socket.emit('getActiveRooms');
+            document.getElementById('spectatorScreen').classList.add('show');
+        }
+
+        function closeSpectatorList() {
+            document.getElementById('spectatorScreen').classList.remove('show');
+        }
+
+        socket.on('activeRoomsList', (list) => {
+            const content = document.getElementById('spectatorContent');
+            if(list.length === 0) {
+                content.innerHTML = "<p style='color:#666; padding:20px;'>Keine aktiven Spiele.</p>";
+                return;
+            }
+            let html = '<div class="leaderboard-container"><table><tr><th>Raum</th><th>Spieler 1</th><th>Spieler 2</th><th></th></tr>';
+            list.forEach(r => {
+                html += `<tr><td>${r.code}</td><td style="color:var(--neon-blue)">${r.p1}</td><td style="color:var(--neon-pink)">${r.p2}</td><td><button class="lobby-btn" style="padding:5px 10px; font-size:10px; margin:0;" onclick="joinSpectate('${r.code}')">ZUSCHAUEN</button></td></tr>`;
+            });
+            html += '</table></div>';
+            content.innerHTML = html;
+        });
+
+        socket.on('spectatorCount', (count) => {
+            const el = document.getElementById('spectatorCountDisplay');
+            el.style.display = 'block';
+            el.innerText = "👁️ " + count;
+        });
+
+        function joinSpectate(code) {
+            socket.emit('joinSpectator', code);
+        }
+
+        socket.on('spectatorJoined', (data) => {
+            isSpectator = true;
+            currentRoom = data.code;
+            document.getElementById('spectatorScreen').classList.remove('show');
+            document.getElementById('lobbyScreen').classList.remove('show');
+            status.innerText = "ZUSCHAUER MODUS";
+            status.style.color = "#aa00ff";
+            document.getElementById('p1Label').innerText = "BLAU";
+            document.getElementById('p2Label').innerText = "PINK";
+            enableButtons(false); // Buttons deaktivieren
+            document.getElementById('emojiBar').classList.add('show');
+            document.body.classList.add('spectator-mode'); // Enable PC-like view on mobile
+            document.getElementById('exitBtn').style.display = 'block';
+        });
+
+        // SETTINGS & PASSWORD
+        function openSettings() {
+            document.getElementById('settingsUsername').innerText = currentUser || "Gast";
+            document.getElementById('settingsScreen').classList.add('show');
+            document.getElementById('settingsMsg').innerText = "";
+            document.getElementById('oldPass').value = "";
+            document.getElementById('newPass').value = "";
+            document.getElementById('newUsernameInput').value = "";
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsScreen').classList.remove('show');
+        }
+
+        function togglePass(id) {
+            const input = document.getElementById(id);
+            input.type = input.type === "password" ? "text" : "password";
+        }
+
+        function changePassword() {
+            const oldPass = document.getElementById('oldPass').value;
+            const newPass = document.getElementById('newPass').value;
+            if(!oldPass || !newPass) return document.getElementById('settingsMsg').innerText = "Bitte alles ausfüllen!";
+            if(!currentUser) return document.getElementById('settingsMsg').innerText = "Nicht angemeldet!";
+            
+            socket.emit('changePassword', { user: currentUser, oldPass, newPass });
+        }
+
+        socket.on('passwordChanged', (data) => {
+            const msg = document.getElementById('settingsMsg');
+            if(data.success) {
+                msg.style.color = "var(--neon-green)";
+                msg.innerText = "Passwort erfolgreich geändert!";
+            } else {
+                msg.style.color = "var(--neon-pink)";
+                msg.innerText = data.msg || "Fehler beim Ändern!";
+            }
+        });
+
+        function changeUsername() {
+            const newName = document.getElementById('newUsernameInput').value;
+            if(!newName) return document.getElementById('settingsMsg').innerText = "Name eingeben!";
+            socket.emit('changeUsername', { oldUser: currentUser, newUser: newName });
+        }
+
+        socket.on('usernameChanged', (data) => {
+            const msg = document.getElementById('settingsMsg');
+            if(data.success) {
+                currentUser = data.newUser;
+                document.getElementById('settingsUsername').innerText = currentUser;
+                document.getElementById('currentUser').innerText = "Spieler: " + currentUser;
+                msg.style.color = "var(--neon-green)";
+                msg.innerText = "Name erfolgreich geändert!";
+                document.getElementById('newUsernameInput').value = "";
+            } else {
+                msg.style.color = "var(--neon-pink)";
+                msg.innerText = data.msg;
+            }
+        });
+
+        // LOBBY LOGIK
+        function joinRoom(type) {
+            playSound('click');
+            const code = document.getElementById('roomCode').value;
+            if (type === 'private' && !code) return showError("CODE EINGEBEN!");
+            isKI = false;
+            isSpectator = false;
+            socket.emit('joinArena', { type, code });
+            document.body.classList.remove('spectator-mode');
+            document.getElementById('exitBtn').style.display = 'block';
+        }
+
+        function startKI() {
+            playSound('click');
+            isKI = true;
+            isHardMode = false;
+            isSpectator = false;
+            playerHistory = []; // Reset KI Gedächtnis
+            document.getElementById('lobbyScreen').classList.remove('show');
+            status.innerText = "KI-Modus Aktiv!";
+            enableButtons(true);
+            socket.emit('startAIRoom'); // Melde Raum beim Server an
+            document.body.classList.remove('spectator-mode');
+            document.getElementById('exitBtn').style.display = 'block';
+        }
+
+        function startHardKI() {
+            playSound('click');
+            isKI = true;
+            isHardMode = true;
+            isSpectator = false;
+            playerHistory = [];
+            document.getElementById('lobbyScreen').classList.remove('show');
+            status.innerText = "HARD MODE: VIEL GLÜCK... 💀";
+            status.style.color = "#ff3333";
+            enableButtons(true);
+            socket.emit('startAIRoom'); // Melde Raum beim Server an
+            document.body.classList.remove('spectator-mode');
+            document.getElementById('exitBtn').style.display = 'block';
+        }
+
+        socket.on('aiRoomCreated', (code) => {
+            currentRoom = code;
+        });
+
+        socket.on('roomJoined', (data) => {
+            currentRoom = data.code;
+            document.getElementById('lobbyScreen').classList.remove('show');
+            status.innerText = "RAUM: " + currentRoom + " - WARTE AUF GEGNER...";
+        });
+
+        socket.on('startBattle', () => {
+            status.innerText = "BATTLE START! WÄHLE DEINE WAFFE!";
+            if(isSpectator) status.innerText = "SPIEL LÄUFT...";
+            resetRoundVisuals();
+            playSound('win'); // Positive feedback for start
+            enableButtons(true);
+        });
+
+        // REACTION LOGIC
+        function sendReaction(emoji) {
+            if(currentRoom) {
+                socket.emit('sendReaction', { room: currentRoom, emoji });
+                // Feedback für mich selbst sofort anzeigen
+                showFloatingEmoji(emoji);
+            }
+        }
+
+        socket.on('reactionReceived', (data) => {
+            showFloatingEmoji(data.emoji);
+        });
+
+        function showFloatingEmoji(emoji) {
+            const el = document.createElement('div');
+            el.innerText = emoji;
+            el.className = 'floating-emoji';
+            // Zufällige Position
+            el.style.left = 'auto';
+            el.style.right = (5 + Math.random() * 15) + '%'; // Top Right area
+            el.style.top = (10 + Math.random() * 15) + '%';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 2000);
+        }
+
+        // SPIEL LOGIK
+        function senden(wahl) {
+            playSound('click');
+            if(isKI) playerHistory.push(wahl);
+            enableButtons(false);
+            
+            // Reset hands for animation
+            resetRoundVisuals();
+            
+            // Start shake
+            myHand.classList.add('shake');
+            oppHand.classList.add('shake');
+            
+            if (isKI) {
+                handleKI(wahl);
+            } else {
+                socket.emit('wahlTreffen', { wahl, room: currentRoom });
+                status.innerText = "WARTE AUF GEGNER...";
+            }
+        }
+
+        function handleKI(playerWahl) {
+            status.innerText = "KI WÄHLT...";
+            setTimeout(() => {
+                const choices = ['🪨', '📜', '✂️'];
+                let botWahl;
+                
+                if (isHardMode) {
+                    // HARD MODE: Cheating (90% Gewinnchance für KI)
+                    if (Math.random() < 0.9) {
+                        if (playerWahl === '🪨') botWahl = '📜';
+                        else if (playerWahl === '📜') botWahl = '✂️';
+                        else botWahl = '🪨';
+                    } else {
+                        botWahl = choices[Math.floor(Math.random() * 3)];
+                    }
+                } else {
+                    // NORMAL MODE: Kontert deine häufigsten Züge
+                    if (playerHistory.length > 1 && Math.random() > 0.3) {
+                        // Nimm den letzten Zug des Spielers und wähle den Konter
+                        const lastMove = playerHistory[playerHistory.length - 1];
+                        if (lastMove === '🪨') botWahl = '📜';
+                        else if (lastMove === '📜') botWahl = '✂️';
+                        else botWahl = '🪨';
+                    } else {
+                        // Zufall (damit sie nicht berechenbar wird)
+                        botWahl = choices[Math.floor(Math.random() * 3)];
+                    }
+                }
+                
+                // Simulate the data structure from server
+                const ich = { id: 'me', wahl: playerWahl };
+                const gegner = { id: 'bot', wahl: botWahl };
+                
+                let winnerId = null;
+                if (playerWahl !== botWahl) {
+                    if ((playerWahl === '🪨' && botWahl === '✂️') || (playerWahl === '📜' && botWahl === '🪨') || (playerWahl === '✂️' && botWahl === '📜')) {
+                        kiScores.me++;
+                        winnerId = 'me';
+                    } else {
+                        kiScores.bot++;
+                        winnerId = 'bot';
+                    }
+                }
+
+                revealResult(ich, gegner, winnerId, kiScores.me, kiScores.bot);
+                
+                // Ergebnis an Server senden für Zuschauer
+                if (currentRoom) {
+                    socket.emit('reportAIResult', {
+                        room: currentRoom,
+                        player1: { id: 'me', wahl: playerWahl, score: kiScores.me },
+                        player2: { id: 'bot', wahl: botWahl, score: kiScores.bot },
+                        roundWinner: winnerId
+                    });
+                }
+
+                if (kiScores.me === 2 || kiScores.bot === 2) {
+                    setTimeout(() => showGameOver(kiScores.me === 2), 1500);
+                } else {
+                    setTimeout(() => { resetRound(); }, 2000);
+                }
+            }, 1000); // Wait for shake animation
+        }
+
+        socket.on('ergebnis', (data) => {
+            let ich, gegner;
+            
+            if (isSpectator) {
+                ich = data.player1; // Als Zuschauer ist "ich" einfach Spieler 1 (Links)
+                gegner = data.player2; // "Gegner" ist Spieler 2 (Rechts)
+            } else {
+                ich = data.player1.id === socket.id ? data.player1 : data.player2;
+                gegner = data.player1.id === socket.id ? data.player2 : data.player1;
+            }
+            
+            // Delay slightly to ensure shake animation is seen
+            setTimeout(() => {
+                revealResult(ich, gegner, data.roundWinner, ich.score, gegner.score);
+                enableButtons(true); // Server usually handles round reset logic, but we enable buttons for next input
+            }, 500);
+        });
+
+        function revealResult(ich, gegner, winnerId, myScore, oppScore) {
+            myHand.classList.remove('shake');
+            oppHand.classList.remove('shake');
+            
+            // Animation classes
+            // Alte Animation ersetzt durch spektakuläre Win/Lose Animation unten
+            // myHand.classList.add('clash-left'); 
+            // oppHand.classList.add('clash-right');
+            
+            myHand.innerText = ich.wahl; // Hier wird die Faust zum Symbol
+            oppHand.innerText = gegner.wahl; // Hier wird die Faust zum Symbol
+            
+            myScoreSpan.innerText = myScore;
+            oppScoreSpan.innerText = oppScore;
+
+            let logText = `${ich.wahl} vs ${gegner.wahl}`;
+            let logClass = "";
+
+            if (isSpectator) {
+                if (winnerId === ich.id) {
+                    status.innerText = "BLAU PUNKTET!";
+                    status.style.color = "var(--neon-blue)";
+                } else if (winnerId === gegner.id) {
+                    status.innerText = "PINK PUNKTET!";
+                    status.style.color = "var(--neon-pink)";
+                } else {
+                    status.innerText = "UNENTSCHIEDEN!";
+                    status.style.color = "white";
+                }
+            } else if (winnerId === (isKI ? 'me' : socket.id)) {
+                status.innerText = "PUNKT FÜR DICH!";
+                status.style.color = "var(--neon-green)";
+                myHand.classList.add('winner-anim');
+                oppHand.classList.add('loser-anim');
+                playSound('win');
+                confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 }, colors: ['#00ff9d', '#00f3ff', '#ffffff'] });
+                logText += " (SIEG)";
+                logClass = "history-win";
+            } else if (winnerId === null) {
+                status.innerText = "UNENTSCHIEDEN!";
+                myHand.classList.add('shake');
+                oppHand.classList.add('shake');
+                status.style.color = "white";
+                logText += " (REMIS)";
+            } else {
+                status.innerText = "GEGNER PUNKTET!";
+                status.style.color = "var(--neon-pink)";
+                oppHand.classList.add('winner-anim');
+                myHand.classList.add('loser-anim');
+                playSound('lose');
+                document.body.classList.add('shake');
+                setTimeout(() => document.body.classList.remove('shake'), 400);
+                logText += " (NIEDERLAGE)";
+                logClass = "history-lose";
+            }
+            
+            // Add to history
+            const div = document.createElement('div');
+            div.className = "history-item " + logClass;
+            div.innerText = logText;
+            historyDiv.prepend(div);
+        }
+        
+        function resetRoundVisuals() {
+            myHand.classList.remove('winner-anim', 'loser-anim', 'shake');
+            oppHand.classList.remove('winner-anim', 'loser-anim', 'shake');
+            myHand.innerText = "🤜";
+            oppHand.innerText = "🤛";
+        }
+
+        function resetRound() {
+            if(!isSpectator) enableButtons(true);
+            // Text komplett resetten wie gewünscht
+            status.innerText = "WÄHLE DEINE WAFFE!";
+            status.style.color = "#888";
+            resetRoundVisuals();
+        }
+        
+        function backToLobby() {
+            if(currentRoom) socket.emit('leaveRoom', currentRoom);
+            document.getElementById('emojiBar').classList.remove('show');
+            document.getElementById('endScreen').classList.remove('show');
+            document.getElementById('lobbyScreen').classList.add('show');
+            resetRound();
+            kiScores = { me: 0, bot: 0 };
+            myScoreSpan.innerText = "0";
+            oppScoreSpan.innerText = "0";
+            isSpectator = false;
+            document.getElementById('p1Label').innerText = "SPIELER";
+            document.getElementById('p2Label').innerText = "GEGNER";
+            document.body.classList.remove('spectator-mode');
+            document.getElementById('spectatorCountDisplay').style.display = 'none';
+            document.getElementById('exitBtn').style.display = 'none';
+        }
+
+        socket.on('gameOver', (id) => {
+            if(isSpectator) showGameOver(true, "SPIEL VORBEI!");
+            else showGameOver(id === socket.id);
+        });
+
+        function showGameOver(win, customText) {
+            if(win) playSound('win'); else playSound('lose');
+            const screen = document.getElementById('endScreen');
+            screen.classList.add('show');
+            document.getElementById('resultText').innerText = customText ? customText : (win ? "GEWONNEN! 🏆" : "VERLOREN 💀");
+            document.getElementById('resultText').style.color = win ? "var(--neon-green)" : "var(--neon-pink)";
+            document.getElementById('card').classList.add(win ? 'win-glow' : 'lose-glow');
+            if(win) confetti({ particleCount: 150, spread: 70 });
+        }
+
+        function enableButtons(on) {
+            const b = document.getElementById('buttons');
+            b.style.pointerEvents = on ? "all" : "none";
+            b.style.opacity = on ? "1" : "0.3";
+        }
+
+        function showError(t) { 
+            playSound('lose');
+            document.getElementById('errorMsg').innerText = t; 
+            document.getElementById('errorOverlay').classList.add('show'); 
+        }
+        function closeError() { document.getElementById('errorOverlay').classList.remove('show'); }
+    </script>
+</body>
+</html>
