@@ -373,6 +373,21 @@
     <script src="/socket.io/socket.io.js"></script>
     <script>
         const socket = io();
+        // AUTO-LOGIN: wenn vorher gespeichert, automatisch anmelden
+        (function tryAutoLogin(){
+            try {
+                const saved = localStorage.getItem('neon_arena_auth');
+                if(saved) {
+                    const obj = JSON.parse(saved);
+                    if(obj.user && obj.pass) {
+                        // Fülle die Felder optisch und sende Login
+                        document.getElementById('username').value = obj.user;
+                        document.getElementById('password').value = obj.pass;
+                        socket.emit('login', { user: obj.user, pass: obj.pass });
+                    }
+                }
+            } catch(e) { console.warn('Auto-Login fehlgeschlagen', e); }
+        })();
         let currentRoom = null;
         let currentUser = null;
         let isKI = false;
@@ -447,6 +462,13 @@
             currentUser = data.user;
             document.getElementById('currentUser').innerText = "Spieler: " + data.user;
             playSound('win');
+            try {
+                const user = document.getElementById('username').value;
+                const pass = document.getElementById('password').value;
+                if(user && pass) {
+                    localStorage.setItem('neon_arena_auth', JSON.stringify({ user, pass }));
+                }
+            } catch(e) { console.warn('Konnte Anmeldeinfos nicht speichern', e); }
         });
 
         socket.on('authFail', (msg) => {
@@ -565,6 +587,14 @@
             if(data.success) {
                 msg.style.color = "var(--neon-green)";
                 msg.innerText = "Passwort erfolgreich geändert!";
+                // aktualisiere gespeicherte Zugangsdaten
+                try {
+                    const saved = JSON.parse(localStorage.getItem('neon_arena_auth')||'{}');
+                    if(saved.user === currentUser && document.getElementById('newPass').value) {
+                        saved.pass = document.getElementById('newPass').value;
+                        localStorage.setItem('neon_arena_auth', JSON.stringify(saved));
+                    }
+                } catch(e){ }
             } else {
                 msg.style.color = "var(--neon-pink)";
                 msg.innerText = data.msg || "Fehler beim Ändern!";
@@ -586,6 +616,11 @@
                 msg.style.color = "var(--neon-green)";
                 msg.innerText = "Name erfolgreich geändert!";
                 document.getElementById('newUsernameInput').value = "";
+                // aktualisiere gespeicherte Zugangsdaten
+                try {
+                    const saved = JSON.parse(localStorage.getItem('neon_arena_auth')||'{}');
+                    if(saved.user) { saved.user = currentUser; localStorage.setItem('neon_arena_auth', JSON.stringify(saved)); }
+                } catch(e){}
             } else {
                 msg.style.color = "var(--neon-pink)";
                 msg.innerText = data.msg;

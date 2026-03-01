@@ -17,17 +17,37 @@ const DB_FILE = path.join(__dirname, 'database.json');
 let users = {};
 if (fs.existsSync(DB_FILE)) {
     try {
-        users = JSON.parse(fs.readFileSync(DB_FILE));
+        const raw = fs.readFileSync(DB_FILE, { encoding: 'utf8' }).trim();
+        users = raw ? JSON.parse(raw) : {};
     } catch (e) {
-        console.error("Fehler beim Laden der Datenbank:", e);
+        console.error('Fehler beim Laden der Datenbank, initialisiere neu:', e);
         users = {};
+        // Falls die Datei beschädigt ist, überschreiben wir sie mit einer sauberen Struktur
+        try { saveDB(); } catch (err) { console.error('Fehler beim Schreiben der neuen DB:', err); }
     }
 } else {
-    saveDB();
+    // Datei existiert nicht, lege sie atomar an
+    try { saveDB(); } catch (err) { console.error('Fehler beim Anlegen der DB-Datei:', err); }
 }
 
 function saveDB() {
-    fs.writeFileSync(DB_FILE, JSON.stringify(users, null, 2));
+    // Atomare Speicherung: in temporäre Datei schreiben und dann umbenennen
+    const tmpFile = DB_FILE + '.tmp';
+    const data = JSON.stringify(users, null, 2);
+    fs.writeFileSync(tmpFile, data, { encoding: 'utf8' });
+    try {
+        fs.renameSync(tmpFile, DB_FILE);
+    } catch (e) {
+        // Auf manchen Filesystemen (z.B. Windows) kann renameSync fehlschlagen,
+        // dann versuchen wir ein Fallback: Datei kopieren und tmp löschen.
+        try {
+            fs.copyFileSync(tmpFile, DB_FILE);
+            fs.unlinkSync(tmpFile);
+        } catch (copyErr) {
+            console.error('Fehler beim atomaren Schreiben der DB:', copyErr);
+            throw copyErr;
+        }
+    }
 }
 
 let arenas = {};
